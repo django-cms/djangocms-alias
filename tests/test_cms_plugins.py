@@ -308,6 +308,32 @@ class AliasPluginTestCase(BaseAliasPluginTestCase):
         self.assertEqual(plugins[0].get_bound_plugin(), alias_plugin)
         self.assertEqual(alias_content.placeholder.get_plugins()[0].get_bound_plugin().body, "test")  # noqa: E501
 
+    def test_replace_placeholder_with_alias_keeps_other_languages(self):
+        other_plugins = [
+            add_plugin(self.placeholder, "TextPlugin", language="de", body="test de 1"),
+            add_plugin(self.placeholder, "TextPlugin", language="de", body="test de 2"),
+        ]
+        alias = self._create_alias()
+        alias_content = alias.get_content(self.language)
+
+        alias_plugin = alias_content.populate(replaced_placeholder=self.placeholder)
+
+        # The plugins of the alias' language moved into the alias ...
+        self.assertEqual(
+            list(alias_content.placeholder.cmsplugin_set.values_list("pk", "language")),
+            [(self.plugin.pk, self.language)],
+        )
+        # ... and got replaced by the alias plugin ...
+        self.assertEqual(
+            list(self.placeholder.get_plugins(self.language).values_list("pk", "plugin_type", "position")),
+            [(alias_plugin.pk, "Alias", 1)],
+        )
+        # ... while the plugins of other languages remain untouched
+        self.assertEqual(
+            list(self.placeholder.get_plugins("de").values_list("pk", "position")),
+            [(plugin.pk, plugin.position) for plugin in other_plugins],
+        )
+
     def test_replace_plugin_with_alias_correct_position(self):
         second_plugin = add_plugin(
             self.placeholder,

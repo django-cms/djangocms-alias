@@ -389,7 +389,9 @@ class AliasContent(models.Model):
             )
             return
         if replaced_placeholder:
-            replaced_placeholder.cmsplugin_set.update(placeholder=self.placeholder)
+            # Only move the plugins of this content's language: The placeholder's
+            # plugins in other languages are not part of the alias and stay.
+            replaced_placeholder.cmsplugin_set.filter(language=self.language).update(placeholder=self.placeholder)
             return add_plugin(
                 replaced_placeholder,
                 plugin_type="Alias",

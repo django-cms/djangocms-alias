@@ -167,7 +167,7 @@ class CreateAliasForm(BaseCreateAliasForm):
             plugins = [plugin] + list(plugin.get_descendants())
         return list(plugins)
 
-    def save(self):
+    def save(self, plugins=None):
         alias = AliasModel.objects.create(
             category=self.cleaned_data.get("category"),
             site=self.cleaned_data.get("site"),
@@ -183,7 +183,7 @@ class CreateAliasForm(BaseCreateAliasForm):
             source_plugins = None
         else:
             placeholder, plugin = None, None
-            source_plugins = self.get_plugins()
+            source_plugins = self.get_plugins() if plugins is None else plugins
         new_plugin = alias_content.populate(
             replaced_placeholder=placeholder,
             replaced_plugin=plugin,

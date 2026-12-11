@@ -171,32 +171,45 @@ class Alias(CMSPluginBase):
         ):
             return False
 
+        # Materialize once: plugins are iterated more than once below
+        plugins = list(plugins or [])
         if not plugins:
             return True
-        elif replace:
-            target_placeholder = plugins[0].placeholder
-            if not target_placeholder.check_source(user) or not has_plugin_permission(user, Alias.__name__, "add"):
+
+        # Creating an alias reads the source plugins (and, with replace, removes
+        # them from their placeholder). The user hence needs the permission to
+        # edit the placeholder(s) the plugins live in, otherwise content of
+        # objects the user has no access to could be copied into an alias.
+        source_placeholders = {plugin.placeholder_id: plugin.placeholder for plugin in plugins}
+        for placeholder_id, source_placeholder in source_placeholders.items():
+            if source_placeholder is None:
+                return False
+            placeholder_plugins = [plugin for plugin in plugins if plugin.placeholder_id == placeholder_id]
+            if not source_placeholder.has_add_plugins_permission(user, placeholder_plugins):
+                return False
+            if replace and not source_placeholder.check_source(user):
                 return False
 
-        return all(
-            has_plugin_permission(
-                user,
-                plugin.plugin_type,
-                "add",
-            )
-            for plugin in plugins
-        )
+        if replace and not has_plugin_permission(user, Alias.__name__, "add"):
+            return False
+        return True
 
     @classmethod
     def can_detach(cls, user, target_placeholder, plugins):
-        return all(
-            has_plugin_permission(
-                user,
-                plugin.plugin_type,
-                "add",
+        # Detaching writes the alias' plugins into the target placeholder, so
+        # the user needs to be allowed to edit it.
+        return (
+            all(
+                has_plugin_permission(
+                    user,
+                    plugin.plugin_type,
+                    "add",
+                )
+                for plugin in plugins
             )
-            for plugin in plugins
-        ) and target_placeholder.check_source(user)
+            and target_placeholder.has_change_permission(user)
+            and target_placeholder.check_source(user)
+        )
 
     @classmethod
     def detach_alias_plugin(cls, plugin, language):
@@ -312,7 +325,8 @@ class Alias(CMSPluginBase):
         if not Alias.can_create_alias(user, plugins, replace):
             raise PermissionDenied
 
-        alias, alias_content, alias_plugin = create_form.save()
+        # Copy exactly the plugins the permissions were checked for
+        alias, alias_content, alias_plugin = create_form.save(plugins=plugins)
         emit_content_change([alias_content])
 
         if replace:

@@ -171,6 +171,8 @@ class Alias(CMSPluginBase):
         ):
             return False
 
+        # Materialize once: plugins are iterated more than once below
+        plugins = list(plugins or [])
         if not plugins:
             return True
 
@@ -323,7 +325,8 @@ class Alias(CMSPluginBase):
         if not Alias.can_create_alias(user, plugins, replace):
             raise PermissionDenied
 
-        alias, alias_content, alias_plugin = create_form.save()
+        # Copy exactly the plugins the permissions were checked for
+        alias, alias_content, alias_plugin = create_form.save(plugins=plugins)
         emit_content_change([alias_content])
 
         if replace:

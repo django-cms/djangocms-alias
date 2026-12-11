@@ -116,6 +116,12 @@ class AliasPermissionsTestCase(BaseAliasPluginTestCase):
         user = type(user).objects.get(pk=user.pk)  # Clear permission caches
         self.assertTrue(Alias.can_create_alias(user, [plugin], replace=True))
 
+    def test_can_create_alias_checks_one_shot_iterables(self):
+        user = self._get_user_with_alias_and_plugin_permissions()
+
+        self.assertFalse(Alias.can_create_alias(user, iter([self.plugin])))
+        self.assertFalse(Alias.can_create_alias(user, (plugin for plugin in [self.plugin])))
+
     def test_can_create_alias_checks_each_source_placeholder(self):
         user = self._get_user_with_alias_and_plugin_permissions()
         self.add_page_permission(user, self.page, can_change=True)

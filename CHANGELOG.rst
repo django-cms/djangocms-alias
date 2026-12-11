@@ -7,6 +7,8 @@ Unreleased
 
 * fix: Categories without aliases could not be selected in the "Create Alias" form and the alias admin (#407)
 * fix: "Add category" link in the "Create Alias" form did not open a popup (#407)
+* fix: Publishing or unpublishing an alias did not invalidate the page cache and the placeholder cache of the pages showing it (#408)
+* fix: Pages with an alias plugin were not stored in the page cache when rendered for the first time (#409)
 
 
 3.2.0 (2026-08-28)

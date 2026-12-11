@@ -2,13 +2,17 @@
 Changelog
 =========
 
-Unreleased
-==========
+3.2.1 (2026-12-11)
+==================
 
 * fix: Categories without aliases could not be selected in the "Create Alias" form and the alias admin (#407)
 * fix: "Add category" link in the "Create Alias" form did not open a popup (#407)
 * fix: Publishing or unpublishing an alias did not invalidate the page cache and the placeholder cache of the pages showing it (#408)
 * fix: Pages with an alias plugin were not stored in the page cache when rendered for the first time (#409)
+* fix: Creating an alias from a plugin or placeholder, and detaching an alias, did not check the user's permission to change the source or target placeholder (#414, `GHSA-vpm9-7cxc-qpxg <https://github.com/django-cms/djangocms-alias/security/advisories/GHSA-vpm9-7cxc-qpxg>`_)
+* fix: Replacing a placeholder's content with an alias also moved the plugins of all other languages into the alias (#415)
+* fix: "Aliases" toolbar menu entry could be placed before "Pages" or after "Administration", and was shown based on the category change permission instead of the alias view permission
+* ci: Add Python 3.15 to the test matrix (#403)
 
 
 3.2.0 (2026-08-28)

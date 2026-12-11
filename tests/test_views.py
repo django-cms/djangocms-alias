@@ -345,6 +345,111 @@ class AliasViewsTestCase(BaseAliasPluginTestCase):
             )
             self.assertEqual(response.status_code, 403)
 
+    def _get_user_without_page_change_permission(self):
+        """Staff user holding all model permissions to create aliases and to replace
+        plugins by them, but no (page) permission to change any page."""
+        user = self.get_staff_user_with_std_permissions()
+        for codename in ("add_alias", "add_aliascontent", "change_aliascontent", "add_aliasplugin"):
+            self.add_permission(user, codename)
+        return user
+
+    def test_create_alias_view_post_plugin_no_change_permission_on_source(self):
+        user = self._get_user_without_page_change_permission()
+        with self.login_user_context(user):
+            response = self.client.post(
+                self.get_create_alias_endpoint(),
+                data={
+                    "plugin": self.plugin.pk,
+                    "category": self.category.pk,
+                    "name": "test alias",
+                    "language": self.language,
+                },
+            )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Alias.objects.exists())
+
+    def test_create_alias_view_post_placeholder_no_change_permission_on_source(self):
+        user = self._get_user_without_page_change_permission()
+        with self.login_user_context(user):
+            response = self.client.post(
+                self.get_create_alias_endpoint(),
+                data={
+                    "placeholder": self.placeholder.pk,
+                    "category": self.category.pk,
+                    "name": "test alias",
+                    "language": self.language,
+                },
+            )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Alias.objects.exists())
+
+    def test_create_alias_view_post_replace_no_change_permission_on_source(self):
+        placeholder = self.placeholder
+        if is_versioning_enabled():
+            # Can only edit page/content that is in DRAFT
+            placeholder = self._get_draft_page_placeholder()
+        plugin = add_plugin(placeholder, "TextPlugin", language="en", body="test 222")
+        plugins_before = list(placeholder.get_plugins().values_list("pk", "plugin_type"))
+
+        user = self._get_user_without_page_change_permission()
+        for field in ("plugin", "placeholder"):
+            with self.subTest(field=field), self.login_user_context(user):
+                response = self.client.post(
+                    self.get_create_alias_endpoint(),
+                    data={
+                        field: plugin.pk if field == "plugin" else placeholder.pk,
+                        "category": self.category.pk,
+                        "name": "test alias",
+                        "language": self.language,
+                        "replace": True,
+                    },
+                )
+                self.assertEqual(response.status_code, 403)
+                self.assertFalse(Alias.objects.exists())
+                # Source remains untouched
+                self.assertEqual(
+                    list(placeholder.get_plugins().values_list("pk", "plugin_type")),
+                    plugins_before,
+                )
+
+    def test_create_alias_view_post_with_change_permission_on_source(self):
+        user = self._get_user_without_page_change_permission()
+        self.add_page_permission(user, self.page, can_change=True)
+        with self.login_user_context(user):
+            response = self.client.post(
+                self.get_create_alias_endpoint(),
+                data={
+                    "plugin": self.plugin.pk,
+                    "category": self.category.pk,
+                    "name": "test alias",
+                    "language": self.language,
+                },
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Alias.objects.count(), 1)
+
+    def test_detach_view_no_change_permission_on_target(self):
+        placeholder = self.placeholder
+        if is_versioning_enabled():
+            # Can only edit page/content that is in DRAFT
+            placeholder = self._get_draft_page_placeholder()
+        alias = self._create_alias([self.plugin])
+        plugin = add_plugin(placeholder, "Alias", language="en", alias=alias)
+        plugins_before = list(placeholder.get_plugins().values_list("pk", "plugin_type"))
+
+        user = self._get_user_without_page_change_permission()
+        with self.login_user_context(user):
+            response = self.client.post(
+                self.get_detach_alias_plugin_endpoint(plugin.pk),
+            )
+        self.assertEqual(response.status_code, 403)
+        # Target remains untouched
+        self.assertIn((plugin.pk, "Alias"), plugins_before)
+        self.assertEqual(
+            list(placeholder.get_plugins().values_list("pk", "plugin_type")),
+            plugins_before,
+        )
+
     def test_detach_view_no_permission_to_add_plugins_from_alias(self):
         response = self.client.post(
             self.get_detach_alias_plugin_endpoint(self.plugin.pk),

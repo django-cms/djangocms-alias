@@ -85,7 +85,7 @@ pytest-django==4.14.0
     # via -r requirements.in
 soupsieve==4.0
     # via beautifulsoup4
-sqlparse==0.6.0
+sqlparse==0.6.1
     # via django
 typing-extensions==4.16.0
     # via
